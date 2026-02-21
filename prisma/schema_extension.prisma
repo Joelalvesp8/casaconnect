@@ -1,0 +1,77 @@
+
+// Adicionar ao schema.prisma principal:
+
+// Tabela de tokens de rastreamento de email
+model EmailTrackingToken {
+  id              String   @id @default(cuid())
+  token           String   @unique // Token único e imprevisível
+  
+  // Referências
+  campaignId      String
+  contactId       String
+  dispatchId      String?
+  
+  // Dados do envio
+  recipientEmail  String
+  recipientName   String
+  
+  // Metadados
+  createdAt       DateTime @default(now())
+  expiresAt       DateTime? // Opcional: expirar tokens antigos
+  
+  // Relações
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contact         Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  opens           EmailTrackingOpen[]
+  
+  @@index([token])
+  @@index([campaignId])
+  @@index([contactId])
+  @@map("email_tracking_tokens")
+}
+
+// Tabela de registros de abertura de email
+model EmailTrackingOpen {
+  id              String   @id @default(cuid())
+  
+  // Token associado
+  tokenId         String
+  token           EmailTrackingToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+  
+  // Dados da abertura
+  openedAt        DateTime @default(now())
+  ipAddress       String?
+  userAgent       String?
+  referer         String?
+  acceptLanguage  String?
+  
+  // Metadados
+  isProxy         Boolean  @default(false) // Se veio de proxy (Gmail, Apple, etc)
+  proxyType       String?  // 'google', 'apple', 'outlook', etc
+  metadata        Json?    // Outros dados relevantes
+  
+  @@index([tokenId])
+  @@index([openedAt])
+  @@map("email_tracking_opens")
+}
+
+// Tabela de webhooks para notificações
+model WebhookEndpoint {
+  id              String   @id @default(cuid())
+  name            String
+  url             String
+  isActive        Boolean  @default(true)
+  
+  // Eventos que devem acionar o webhook
+  events          String[] // ['email_open', 'email_sent', 'campaign_complete']
+  
+  // Autenticação (opcional)
+  authHeader      String?  // Header de autorização
+  
+  // Metadados
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  lastTriggeredAt DateTime?
+  
+  @@map("webhook_endpoints")
+}
